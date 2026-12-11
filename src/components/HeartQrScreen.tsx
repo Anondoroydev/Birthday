@@ -10,16 +10,33 @@ import { buildShareUrl } from '../utils/shareUrl';
 interface HeartQrScreenProps {
   config: SurpriseConfig;
   onScanComplete: () => void;
+  shareId?: string | null;
+  needsCloudSync?: boolean;
+  isSyncingCloud?: boolean;
+  isInviteMode?: boolean;
+  onPublishShareLink?: () => Promise<string | null>;
 }
 
-export const HeartQrScreen: React.FC<HeartQrScreenProps> = ({ config, onScanComplete }) => {
+export const HeartQrScreen: React.FC<HeartQrScreenProps> = ({
+  config,
+  onScanComplete,
+  shareId = null,
+  needsCloudSync = false,
+  isSyncingCloud = false,
+  isInviteMode = false,
+  onPublishShareLink,
+}) => {
   const [isScanning, setIsScanning] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
-  // Real shareable URL of this exact page (including any custom name/age/messages)
+  // Real shareable URL of this exact page (uses compact cloud shareId when published so all uploaded photos load!)
   const shareUrl = useMemo(() => {
-    return buildShareUrl(config) || (typeof window !== 'undefined' ? window.location.href : 'https://example.com');
-  }, [config]);
+    return (
+      buildShareUrl(config, undefined, { includeInvite: true, shareId }) ||
+      (typeof window !== 'undefined' ? window.location.href : 'https://example.com')
+    );
+  }, [config, shareId]);
 
   // Generate real scannable QR code matrix with high error correction ('H')
   // High error correction allows a heart icon in the center while remaining 100% scannable by phone cameras
@@ -75,13 +92,44 @@ export const HeartQrScreen: React.FC<HeartQrScreenProps> = ({ config, onScanComp
     }, 1100);
   };
 
-  const handleCopyShareLink = (e: React.MouseEvent) => {
+  const copyTextToClipboard = async (text: string) => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+    }
+  };
+
+  const handleCopyShareLink = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }).catch(() => {});
+    setSyncError(null);
+    let finalShareId = shareId;
+
+    if (!isInviteMode && needsCloudSync && onPublishShareLink) {
+      try {
+        finalShareId = await onPublishShareLink();
+      } catch {
+        setSyncError('Sign in with Google to include uploaded photos in the invite link.');
+        return;
+      }
+    }
+
+    const urlToCopy =
+      buildShareUrl(config, undefined, { includeInvite: true, shareId: finalShareId }) || shareUrl;
+
+    try {
+      await copyTextToClipboard(urlToCopy);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
     }
   };
 
@@ -115,11 +163,12 @@ export const HeartQrScreen: React.FC<HeartQrScreenProps> = ({ config, onScanComp
             <button
               type="button"
               onClick={handleCopyShareLink}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-pink-500/30 text-[11px] text-pink-200 transition-colors cursor-pointer"
-              title="Copy exact share link for this QR"
+              disabled={isSyncingCloud}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-pink-500/30 text-[11px] text-pink-200 transition-colors cursor-pointer disabled:opacity-60"
+              title="Copy exact invite link with your photos"
             >
               {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Share2 className="w-3 h-3" />}
-              <span>{copied ? 'Copied' : 'Share'}</span>
+              <span>{isSyncingCloud ? 'Saving...' : copied ? 'Copied' : 'Share'}</span>
             </button>
             <div className="hidden xs:flex items-center gap-0.5 text-[10px] text-slate-400">
               <span>2:40 pm</span>
@@ -229,6 +278,14 @@ export const HeartQrScreen: React.FC<HeartQrScreenProps> = ({ config, onScanComp
           <p className="text-xs text-pink-300 font-semibold animate-pulse">
             {isScanning ? 'Scanning surprise...' : 'Scan with phone camera or tap here to open'}
           </p>
+          {!isInviteMode && needsCloudSync && !syncError && (
+            <p className="text-[11px] text-amber-200/90">
+              Tap Share above to save your uploaded photos into this QR & invite link
+            </p>
+          )}
+          {syncError && (
+            <p className="text-[11px] text-rose-300 font-medium">{syncError}</p>
+          )}
         </div>
       </motion.div>
     </div>

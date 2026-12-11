@@ -11,6 +11,10 @@ interface FinaleScreenProps {
   onRestart: () => void;
   onOpenCustomize: () => void;
   isInviteMode?: boolean;
+  shareId?: string | null;
+  needsCloudSync?: boolean;
+  isSyncingCloud?: boolean;
+  onPublishShareLink?: () => Promise<string | null>;
 }
 
 export const FinaleScreen: React.FC<FinaleScreenProps> = ({
@@ -18,8 +22,13 @@ export const FinaleScreen: React.FC<FinaleScreenProps> = ({
   onRestart,
   onOpenCustomize,
   isInviteMode = false,
+  shareId = null,
+  needsCloudSync = false,
+  isSyncingCloud = false,
+  onPublishShareLink,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const [activeReasonIdx, setActiveReasonIdx] = useState<number | null>(null);
 
   // Trigger celebration on entry
@@ -35,7 +44,22 @@ export const FinaleScreen: React.FC<FinaleScreenProps> = ({
   };
 
   const handleShare = async () => {
-    const shareUrl = buildShareUrl(config);
+    setShareNote(null);
+    let finalShareId = shareId;
+
+    if (!isInviteMode && needsCloudSync && onPublishShareLink) {
+      try {
+        finalShareId = await onPublishShareLink();
+      } catch {
+        setShareNote('Sign in with Google to save uploaded photos to the invite link.');
+        return;
+      }
+    }
+
+    const shareUrl = buildShareUrl(config, undefined, {
+      includeInvite: true,
+      shareId: finalShareId,
+    });
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(shareUrl);
@@ -168,10 +192,17 @@ export const FinaleScreen: React.FC<FinaleScreenProps> = ({
               <button
                 type="button"
                 onClick={handleShare}
-                className="min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold bg-white border border-pink-200 text-pink-700 hover:bg-pink-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                disabled={isSyncingCloud}
+                className="min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold bg-white border border-pink-200 text-pink-700 hover:bg-pink-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <Share2 className="w-3.5 h-3.5 shrink-0" />}
-                <span>{copied ? 'Page Link Copied!' : 'Copy Surprise Link'}</span>
+                <span>
+                  {isSyncingCloud
+                    ? 'Saving Photos...'
+                    : copied
+                    ? 'Invite Link Copied!'
+                    : 'Copy Surprise Link'}
+                </span>
               </button>
 
               <button
@@ -183,6 +214,10 @@ export const FinaleScreen: React.FC<FinaleScreenProps> = ({
                 <span>Replay Surprise</span>
               </button>
             </div>
+
+            {shareNote && (
+              <p className="text-[11px] text-rose-600 font-medium">{shareNote}</p>
+            )}
 
             {!isInviteMode && (
               <button

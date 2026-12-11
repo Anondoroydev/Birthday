@@ -47,12 +47,26 @@ function decodeBase64Url(encoded: string): string {
 export function buildShareUrl(
   config: SurpriseConfig,
   page?: StepType,
-  options?: { includeInvite?: boolean }
+  options?: { includeInvite?: boolean; shareId?: string | null }
 ): string {
   if (typeof window === 'undefined') return '';
 
   const includeInvite = options?.includeInvite ?? true;
+  const shareId = options?.shareId;
   const base = `${window.location.origin}${window.location.pathname}`;
+  const params = new URLSearchParams();
+
+  if (shareId) {
+    params.set('s', shareId);
+    if (includeInvite) {
+      params.set('invite', '1');
+    }
+    if (page && page !== 'qr') {
+      params.set('p', page);
+    }
+    return `${base}?${params.toString()}`;
+  }
+
   const payload: CompactSharePayload = {};
 
   if (config.recipientName !== DEFAULT_CONFIG.recipientName) payload.rn = config.recipientName;
@@ -66,7 +80,6 @@ export function buildShareUrl(
   if (config.letterClosing !== DEFAULT_CONFIG.letterClosing) payload.lc = config.letterClosing;
   if (config.finalMessage !== DEFAULT_CONFIG.finalMessage) payload.fm = config.finalMessage;
 
-  const params = new URLSearchParams();
   if (includeInvite) {
     params.set('invite', '1');
   }
@@ -104,15 +117,19 @@ export function parseShareFromUrl(): {
   partialConfig: Partial<SurpriseConfig> | null;
   initialStep: StepType | null;
   isInviteMode: boolean;
+  shareId: string | null;
 } {
   if (typeof window === 'undefined') {
-    return { partialConfig: null, initialStep: null, isInviteMode: false };
+    return { partialConfig: null, initialStep: null, isInviteMode: false, shareId: null };
   }
 
   const params = new URLSearchParams(window.location.search);
   const rawData = params.get('d');
   const rawPage = params.get('p') as StepType | null;
-  const isInviteMode = params.get('invite') === '1';
+  const rawShareId = params.get('s');
+  const shareId =
+    rawShareId && /^[a-zA-Z0-9_-]{4,64}$/.test(rawShareId) ? rawShareId : null;
+  const isInviteMode = params.get('invite') === '1' || Boolean(shareId);
 
   let partialConfig: Partial<SurpriseConfig> | null = null;
   if (rawData) {
@@ -135,17 +152,20 @@ export function parseShareFromUrl(): {
   }
 
   const initialStep = rawPage && VALID_STEPS.includes(rawPage) ? rawPage : null;
-  return { partialConfig, initialStep, isInviteMode };
+  return { partialConfig, initialStep, isInviteMode, shareId };
 }
 
-export function syncShareUrlToBrowser(config: SurpriseConfig) {
+export function syncShareUrlToBrowser(config: SurpriseConfig, shareId?: string | null) {
   if (typeof window === 'undefined') return;
   try {
     const params = new URLSearchParams(window.location.search);
     const currentPageParam = params.get('p') as StepType | null;
     const validPage = currentPageParam && VALID_STEPS.includes(currentPageParam) ? currentPageParam : undefined;
     const isAlreadyInvite = params.get('invite') === '1';
-    const nextUrl = buildShareUrl(config, validPage, { includeInvite: isAlreadyInvite });
+    const nextUrl = buildShareUrl(config, validPage, {
+      includeInvite: isAlreadyInvite,
+      shareId: isAlreadyInvite ? params.get('s') || shareId : undefined,
+    });
     if (nextUrl && nextUrl !== window.location.href) {
       window.history.replaceState(null, '', nextUrl);
     }

@@ -1,15 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Save, RotateCcw, Upload, Trash2, Heart, Music, Check } from 'lucide-react';
+import { Save, RotateCcw, Upload, Trash2, Heart, Music, Check, CloudUpload } from 'lucide-react';
 import { SurpriseConfig, PhotoItem } from '../types';
 import { DEFAULT_CONFIG } from '../data/defaultConfig';
 import { romanticAudio } from '../utils/audioManager';
+import { compressImageFile } from '../utils/imageCompress';
 
 interface CustomizeModalProps {
   isOpen: boolean;
   onClose: () => void;
   config: SurpriseConfig;
   onSaveConfig: (newConfig: SurpriseConfig) => void;
+  onSaveAndPublish?: (newConfig: SurpriseConfig) => Promise<string | null>;
+  isSignedIn?: boolean;
 }
 
 export const CustomizeModal: React.FC<CustomizeModalProps> = ({
@@ -17,10 +20,15 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
   onClose,
   config,
   onSaveConfig,
+  onSaveAndPublish,
+  isSignedIn = false,
 }) => {
   const [activeTab, setActiveTab] = useState<'basics' | 'letter' | 'photos' | 'music'>('basics');
   const [formData, setFormData] = useState<SurpriseConfig>({ ...config });
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [isProcessingPhotos, setIsProcessingPhotos] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [publishNote, setPublishNote] = useState<string | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
 
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -30,6 +38,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
     if (isOpen) {
       setFormData({ ...config });
       setConfirmingReset(false);
+      setPublishNote(null);
     }
   }, [isOpen, config]);
 
@@ -42,37 +51,47 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
     }));
   };
 
-  const handleAddPhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAddPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
+    if (!files || files.length === 0) return;
 
+    const remainingSlots = Math.max(0, 12 - formData.photos.length);
+    if (remainingSlots === 0) {
+      setPublishNote('Maximum 12 photos allowed. Remove one before adding more.');
+      return;
+    }
+
+    setIsProcessingPhotos(true);
+    setPublishNote(null);
+    const filesToProcess = Array.from(files).slice(0, remainingSlots);
     const newPhotos: PhotoItem[] = [];
-    let processed = 0;
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const url = event.target?.result as string;
-        if (url) {
+    for (let i = 0; i < filesToProcess.length; i++) {
+      const file = filesToProcess[i];
+      try {
+        const compressedUrl = await compressImageFile(file);
+        if (compressedUrl) {
           newPhotos.push({
-            id: `photo-custom-${Date.now()}-${i}`,
-            url,
-            caption: file.name.replace(/\.[^/.]+$/, ''),
-            date: 'Uploaded memory',
-            rotation: (Math.random() - 0.5) * 4,
+            id: `photo_${Date.now()}_${i}`,
+            url: compressedUrl,
+            caption: file.name.replace(/\.[^/.]+$/, '').slice(0, 120),
+            date: 'Sweet memory',
+            rotation: Number(((Math.random() - 0.5) * 4).toFixed(1)),
           });
         }
-        processed++;
-        if (processed === files.length) {
-          setFormData((prev) => ({
-            ...prev,
-            photos: [...prev.photos, ...newPhotos],
-          }));
-        }
-      };
-      reader.readAsDataURL(file);
+      } catch {
+        // Skip unreadable image file
+      }
     }
+
+    if (newPhotos.length > 0) {
+      setFormData((prev) => ({
+        ...prev,
+        photos: [...prev.photos, ...newPhotos].slice(0, 12),
+      }));
+    }
+    setIsProcessingPhotos(false);
+    e.target.value = '';
   };
 
   const handleRemovePhoto = (id: string) => {
@@ -115,8 +134,26 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
     setConfirmingReset(false);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     onSaveConfig(formData);
+    const hasUploadedPhotos = formData.photos.some((p) => p.url.startsWith('data:image/'));
+
+    // Auto-sync to cloud if already signed in OR if user uploaded custom photos so invite link always shows them
+    if (onSaveAndPublish && (isSignedIn || hasUploadedPhotos)) {
+      setIsPublishing(true);
+      setPublishNote(null);
+      try {
+        await onSaveAndPublish(formData);
+      } catch {
+        setIsPublishing(false);
+        setPublishNote(
+          'Saved on this device! Sign in with Google when tapping Share so your uploaded photos appear on other phones.'
+        );
+        return;
+      }
+      setIsPublishing(false);
+    }
+
     setSavedSuccess(true);
     setTimeout(() => {
       setSavedSuccess(false);
@@ -352,22 +389,23 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
                 className="hidden"
               />
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="font-semibold text-slate-800">
-                    Gallery Memories ({formData.photos.length})
+                    Gallery Memories ({formData.photos.length}/12)
                   </h4>
                   <p className="text-xs text-slate-500">
-                    Upload your own favorite photos to appear in the Polaroid gallery.
+                    Upload your own favorite photos — saved to the cloud so they show up on your invite link & QR code.
                   </p>
                 </div>
                 <button
                   type="button"
+                  disabled={isProcessingPhotos || formData.photos.length >= 12}
                   onClick={() => photoInputRef.current?.click()}
-                  className="px-3 py-2 rounded-lg bg-pink-500 hover:bg-pink-600 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+                  className="px-3 py-2 rounded-lg bg-pink-500 hover:bg-pink-600 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Photos</span>
+                  <span>{isProcessingPhotos ? 'Optimizing...' : 'Upload Photos'}</span>
                 </button>
               </div>
 
@@ -479,6 +517,13 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
           )}
         </div>
 
+        {/* Optional publish note */}
+        {publishNote && (
+          <div className="px-4 py-2 bg-amber-50 border-t border-amber-200 text-[11px] text-amber-800 font-medium">
+            {publishNote}
+          </div>
+        )}
+
         {/* Footer actions */}
         <div className="p-3 sm:p-4 bg-pink-50/50 border-t border-pink-100 flex flex-wrap items-center justify-between gap-2.5">
           <button
@@ -496,16 +541,22 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
+              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
+              disabled={isPublishing || isProcessingPhotos}
               onClick={handleSave}
-              className="px-5 py-2 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-pink-500 to-purple-600 retro-button flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="px-5 py-2 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-pink-500 to-purple-600 retro-button flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-60"
             >
-              {savedSuccess ? (
+              {isPublishing ? (
+                <>
+                  <CloudUpload className="w-3.5 h-3.5 text-white" />
+                  <span>Saving to Invite Link...</span>
+                </>
+              ) : savedSuccess ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-white" />
                   <span>Saved!</span>

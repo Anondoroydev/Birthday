@@ -1,4 +1,35 @@
 import { SurpriseConfig } from '../types';
+import sunsetCoupleImg from '../assets/images/romantic_sunset_couple_1794235533246.jpg';
+import coffeeDateImg from '../assets/images/romantic_coffee_date_1794235533810.jpg';
+import sparklerNightImg from '../assets/images/romantic_sparkler_night_1794235534993.jpg';
+import birthdayGiftImg from '../assets/images/romantic_birthday_gift_1794235535860.jpg';
+
+const LEGACY_ASSET_MAP: Record<string, string> = {
+  '/src/assets/images/romantic_sunset_couple_1794235533246.jpg': sunsetCoupleImg,
+  '/src/assets/images/romantic_coffee_date_1794235533810.jpg': coffeeDateImg,
+  '/src/assets/images/romantic_sparkler_night_1794235534993.jpg': sparklerNightImg,
+  '/src/assets/images/romantic_birthday_gift_1794235535860.jpg': birthdayGiftImg,
+  'default:sunset': sunsetCoupleImg,
+  'default:coffee': coffeeDateImg,
+  'default:sparkler': sparklerNightImg,
+  'default:gift': birthdayGiftImg,
+};
+
+const ASSET_TOKEN_MAP: Record<string, string> = {
+  [sunsetCoupleImg]: 'default:sunset',
+  [coffeeDateImg]: 'default:coffee',
+  [sparklerNightImg]: 'default:sparkler',
+  [birthdayGiftImg]: 'default:gift',
+};
+
+export function resolveAssetUrl(url: string): string {
+  return LEGACY_ASSET_MAP[url] || url;
+}
+
+export function serializeAssetUrl(url: string): string {
+  const resolved = resolveAssetUrl(url);
+  return ASSET_TOKEN_MAP[resolved] || resolved;
+}
 
 export const DEFAULT_CONFIG: SurpriseConfig = {
   recipientName: 'My Girl',
@@ -25,28 +56,28 @@ You are one of a kind, truly unforgettable, and loved beyond words. Happy 20th B
   photos: [
     {
       id: 'photo-1',
-      url: '/src/assets/images/romantic_sunset_couple_1794235533246.jpg',
+      url: sunsetCoupleImg,
       caption: 'Golden hour moments with you 🌅',
       date: 'Summer memories',
       rotation: -2,
     },
     {
       id: 'photo-2',
-      url: '/src/assets/images/romantic_coffee_date_1794235533810.jpg',
+      url: coffeeDateImg,
       caption: 'Cozy coffee dates & endless talks ☕💕',
       date: 'Our favorite morning',
       rotation: 3,
     },
     {
       id: 'photo-3',
-      url: '/src/assets/images/romantic_sparkler_night_1794235534993.jpg',
+      url: sparklerNightImg,
       caption: 'That radiant smile that lights up everything 💕',
       date: 'Celebration night',
       rotation: -1,
     },
     {
       id: 'photo-4',
-      url: '/src/assets/images/romantic_birthday_gift_1794235535860.jpg',
+      url: birthdayGiftImg,
       caption: 'Every gift is small compared to having you 🎁',
       date: 'Special surprises',
       rotation: 2,
@@ -59,7 +90,7 @@ You are one of a kind, truly unforgettable, and loved beyond words. Happy 20th B
       date: 'Day 1',
       description: 'The exact moment I realized my life was about to become infinitely sweeter and more colorful.',
       emoji: '🌸',
-      imageUrl: '/src/assets/images/romantic_coffee_date_1794235533810.jpg',
+      imageUrl: coffeeDateImg,
     },
     {
       id: 'time-2',
@@ -67,7 +98,7 @@ You are one of a kind, truly unforgettable, and loved beyond words. Happy 20th B
       date: 'Month 2',
       description: 'Talking about everything and nothing until the birds started chirping outside. I never wanted it to end.',
       emoji: '🌙',
-      imageUrl: '/src/assets/images/romantic_sunset_couple_1794235533246.jpg',
+      imageUrl: sunsetCoupleImg,
     },
     {
       id: 'time-3',
@@ -75,7 +106,7 @@ You are one of a kind, truly unforgettable, and loved beyond words. Happy 20th B
       date: 'Special Day',
       description: 'Getting lost together, laughing till our stomachs hurt, and taking hundreds of silly pictures.',
       emoji: '🌸',
-      imageUrl: '/src/assets/images/romantic_sparkler_night_1794235534993.jpg',
+      imageUrl: sparklerNightImg,
     },
     {
       id: 'time-4',
@@ -83,7 +114,7 @@ You are one of a kind, truly unforgettable, and loved beyond words. Happy 20th B
       date: 'Today',
       description: 'Celebrating 20 years of you gracing this world with your beauty, grace, and huge warm heart.',
       emoji: '🎉',
-      imageUrl: '/src/assets/images/romantic_birthday_gift_1794235535860.jpg',
+      imageUrl: birthdayGiftImg,
     },
   ],
   wishes: [

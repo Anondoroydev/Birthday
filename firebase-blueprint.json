@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "BirthdaySurprise": {
+      "title": "BirthdaySurprise",
+      "description": "A personalized birthday surprise shared via an invite link or QR code.",
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string",
+          "description": "Unique share identifier matching the document ID.",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the verified creator who owns this surprise.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientName": {
+          "type": "string",
+          "description": "Display name or nickname of the birthday person.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name or signature of the sender.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "age": {
+          "type": "number",
+          "description": "Age the recipient is turning."
+        },
+        "birthDate": {
+          "type": "string",
+          "description": "Formatted birthday date label.",
+          "maxLength": 60
+        },
+        "curtainNotice": {
+          "type": "string",
+          "description": "Notice displayed on the welcome stage curtain.",
+          "maxLength": 120
+        },
+        "cakeMessage": {
+          "type": "string",
+          "description": "Greeting header above the birthday cake.",
+          "maxLength": 140
+        },
+        "letterSalutation": {
+          "type": "string",
+          "description": "Opening salutation of the love letter.",
+          "maxLength": 120
+        },
+        "letterBody": {
+          "type": "string",
+          "description": "Personalized birthday letter body text.",
+          "maxLength": 4000
+        },
+        "letterClosing": {
+          "type": "string",
+          "description": "Closing line of the love letter.",
+          "maxLength": 160
+        },
+        "finalMessage": {
+          "type": "string",
+          "description": "Emotional closing note on the finale screen.",
+          "maxLength": 1000
+        },
+        "photoIds": {
+          "type": "array",
+          "description": "Ordered list of up to 12 photo document IDs in the photos subcollection."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the surprise was first published."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "shareId",
+        "ownerId",
+        "recipientName",
+        "senderName",
+        "age",
+        "birthDate",
+        "curtainNotice",
+        "cakeMessage",
+        "letterSalutation",
+        "letterBody",
+        "letterClosing",
+        "finalMessage",
+        "photoIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SurprisePhoto": {
+      "title": "SurprisePhoto",
+      "description": "An individual gallery photo belonging to a shared birthday surprise.",
+      "type": "object",
+      "properties": {
+        "photoId": {
+          "type": "string",
+          "description": "Photo identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shareId": {
+          "type": "string",
+          "description": "Parent surprise shareId.",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator who owns the parent surprise.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "url": {
+          "type": "string",
+          "description": "Compressed image data URL or default bundled asset token.",
+          "minLength": 1,
+          "maxLength": 400000
+        },
+        "caption": {
+          "type": "string",
+          "description": "Handwritten caption displayed on the Polaroid frame.",
+          "maxLength": 140
+        },
+        "date": {
+          "type": "string",
+          "description": "Optional date label for the memory.",
+          "maxLength": 60
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Polaroid tilt angle in degrees."
+        },
+        "order": {
+          "type": "number",
+          "description": "Display order index within the gallery."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the photo was stored."
+        }
+      },
+      "required": [
+        "photoId",
+        "shareId",
+        "ownerId",
+        "url",
+        "caption",
+        "date",
+        "rotation",
+        "order",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/surprises/{shareId}": {
+      "schema": {
+        "$ref": "#/entities/BirthdaySurprise"
+      },
+      "description": "Shared birthday surprise configurations keyed by unguessable shareId."
+    },
+    "/surprises/{shareId}/photos/{photoId}": {
+      "schema": {
+        "$ref": "#/entities/SurprisePhoto"
+      },
+      "description": "Compressed gallery photos owned by a shared birthday surprise."
+    }
+  }
+}
