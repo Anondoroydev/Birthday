@@ -6,29 +6,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Hardened global primitives
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function incoming() {
       return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
     }
 
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function isValidOwnerUid(uid) {
-      return uid is string && uid.size() >= 1 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    function isValidShareId(id) {
+      return id is string && id.size() >= 12 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidPhotoIdList(ids) {
@@ -51,24 +38,17 @@ service cloud.firestore {
     // Validation Blueprint: BirthdaySurprise (mirrors firebase-blueprint.json verbatim)
     function isValidBirthdaySurprise(data, shareId) {
       return data.keys().hasAll([
-          'shareId', 'ownerId', 'recipientName', 'senderName', 'age',
+          'shareId', 'recipientName', 'senderName', 'age',
           'birthDate', 'curtainNotice', 'cakeMessage', 'letterSalutation',
-          'letterBody', 'letterClosing', 'finalMessage', 'photoIds',
-          'createdAt', 'updatedAt'
+          'letterBody', 'letterClosing', 'finalMessage', 'photoIds', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'shareId', 'ownerId', 'recipientName', 'senderName', 'age',
+          'shareId', 'recipientName', 'senderName', 'age',
           'birthDate', 'curtainNotice', 'cakeMessage', 'letterSalutation',
-          'letterBody', 'letterClosing', 'finalMessage', 'photoIds',
-          'createdAt', 'updatedAt'
+          'letterBody', 'letterClosing', 'finalMessage', 'photoIds', 'createdAt'
         ]) &&
-        data.shareId is string &&
-        data.shareId.size() >= 4 &&
-        data.shareId.size() <= 64 &&
-        data.shareId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidShareId(data.shareId) &&
         data.shareId == shareId &&
-        isValidOwnerUid(data.ownerId) &&
-        data.ownerId == request.auth.uid &&
         data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 80 &&
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
         data.age is number && data.age >= 1 && data.age <= 150 &&
@@ -80,32 +60,23 @@ service cloud.firestore {
         data.letterClosing is string && data.letterClosing.size() <= 160 &&
         data.finalMessage is string && data.finalMessage.size() <= 1000 &&
         isValidPhotoIdList(data.photoIds) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
+        data.createdAt is timestamp;
     }
 
     // Validation Blueprint: SurprisePhoto (mirrors firebase-blueprint.json verbatim)
     function isValidSurprisePhoto(data, shareId, photoId) {
       return data.keys().hasAll([
-          'photoId', 'shareId', 'ownerId', 'url', 'caption',
+          'photoId', 'shareId', 'url', 'caption',
           'date', 'rotation', 'order', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'photoId', 'shareId', 'ownerId', 'url', 'caption',
+          'photoId', 'shareId', 'url', 'caption',
           'date', 'rotation', 'order', 'createdAt'
         ]) &&
-        data.photoId is string &&
-        data.photoId.size() >= 1 &&
-        data.photoId.size() <= 64 &&
-        data.photoId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidId(data.photoId) &&
         data.photoId == photoId &&
-        data.shareId is string &&
-        data.shareId.size() >= 4 &&
-        data.shareId.size() <= 64 &&
-        data.shareId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidShareId(data.shareId) &&
         data.shareId == shareId &&
-        isValidOwnerUid(data.ownerId) &&
-        data.ownerId == request.auth.uid &&
         isSafePhotoUrl(data.url) &&
         data.caption is string && data.caption.size() <= 140 &&
         data.date is string && data.date.size() <= 60 &&
@@ -114,80 +85,38 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
-    function isParentSurpriseOwner(shareId) {
-      return exists(/databases/$(database)/documents/surprises/$(shareId)) &&
-        get(/databases/$(database)/documents/surprises/$(shareId)).data.ownerId == request.auth.uid;
+    // Master Gate: Photo must be explicitly pre-declared in a freshly created parent surprise
+    function isDeclaredInFreshParent(shareId, photoId) {
+      let parentPath = /databases/$(database)/documents/surprises/$(shareId);
+      return exists(parentPath) &&
+        photoId in get(parentPath).data.photoIds &&
+        request.time <= get(parentPath).data.createdAt + duration.value(5, 'm');
     }
 
-    // Shared Birthday Surprises Collection
+    // Immutable Shared Birthday Surprises (no login required, write-once snapshots)
     match /surprises/{shareId} {
-      // Direct-get by unguessable shareId so invited recipients view without sign-in
-      allow get: if isValidId(shareId) && shareId.size() >= 4;
+      allow get: if isValidShareId(shareId);
+      allow list: if false;
 
-      // Only the verified owner can list their own surprises
-      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
-
-      allow create: if isVerifiedUser() &&
-        isValidId(shareId) &&
-        shareId.size() >= 4 &&
+      allow create: if isValidShareId(shareId) &&
         isValidBirthdaySurprise(incoming(), shareId) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().createdAt == request.time;
 
-      allow update: if isVerifiedUser() &&
-        isValidId(shareId) &&
-        shareId.size() >= 4 &&
-        isValidBirthdaySurprise(incoming(), shareId) &&
-        existing().ownerId == request.auth.uid &&
-        incoming().ownerId == existing().ownerId &&
-        incoming().shareId == existing().shareId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'recipientName', 'senderName', 'age', 'birthDate',
-          'curtainNotice', 'cakeMessage', 'letterSalutation',
-          'letterBody', 'letterClosing', 'finalMessage',
-          'photoIds', 'updatedAt'
-        ]);
+      allow update: if false;
+      allow delete: if false;
 
-      allow delete: if isVerifiedUser() &&
-        isValidId(shareId) &&
-        existing().ownerId == request.auth.uid;
-
-      // Gallery Photos Subcollection (Master Gate enforced on all writes)
       match /photos/{photoId} {
-        // Direct-get by known (shareId, photoId) from parent doc's photoIds; list forbidden
-        allow get: if isValidId(shareId) && shareId.size() >= 4 && isValidId(photoId);
+        allow get: if isValidShareId(shareId) && isValidId(photoId);
         allow list: if false;
 
-        allow create: if isVerifiedUser() &&
-          isValidId(shareId) &&
-          shareId.size() >= 4 &&
+        allow create: if isValidShareId(shareId) &&
           isValidId(photoId) &&
           isValidSurprisePhoto(incoming(), shareId, photoId) &&
           incoming().createdAt == request.time &&
-          isParentSurpriseOwner(shareId);
+          isDeclaredInFreshParent(shareId, photoId);
 
-        allow update: if isVerifiedUser() &&
-          isValidId(shareId) &&
-          shareId.size() >= 4 &&
-          isValidId(photoId) &&
-          isValidSurprisePhoto(incoming(), shareId, photoId) &&
-          existing().ownerId == request.auth.uid &&
-          incoming().ownerId == existing().ownerId &&
-          incoming().shareId == existing().shareId &&
-          incoming().photoId == existing().photoId &&
-          incoming().createdAt == existing().createdAt &&
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'url', 'caption', 'date', 'rotation', 'order'
-          ]) &&
-          isParentSurpriseOwner(shareId);
-
-        allow delete: if isVerifiedUser() &&
-          isValidId(shareId) &&
-          isValidId(photoId) &&
-          existing().ownerId == request.auth.uid &&
-          isParentSurpriseOwner(shareId);
+        allow update: if false;
+        allow delete: if false;
       }
     }
   }

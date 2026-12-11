@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { onAuthStateChanged, User } from 'firebase/auth';
 import { Heart } from 'lucide-react';
 import { SurpriseConfig, StepType, PhotoItem, TimelineMilestone } from './types';
 import { DEFAULT_CONFIG, resolveAssetUrl } from './data/defaultConfig';
@@ -17,12 +16,10 @@ import { FinaleScreen } from './components/FinaleScreen';
 import { CustomizeModal } from './components/CustomizeModal';
 import { romanticAudio } from './utils/audioManager';
 import { parseShareFromUrl, syncShareUrlToBrowser } from './utils/shareUrl';
-import { auth } from './firebase';
 import {
   hasCustomUploadedPhotos,
   loadSharedSurprise,
   saveSharedSurprise,
-  signInCreatorWithGoogle,
 } from './services/surpriseStore';
 
 const STORAGE_KEY = 'romantic_birthday_surprise_config_v1';
@@ -80,21 +77,12 @@ export default function App() {
   const [config, setConfig] = useState<SurpriseConfig>(initialConfig);
   const [currentStep, setCurrentStep] = useState<StepType>(initialStep);
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [shareId, setShareId] = useState<string | null>(savedShareId);
   const [isCloudDirty, setIsCloudDirty] = useState<boolean>(
     !savedShareId && hasCustomUploadedPhotos(initialConfig)
   );
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
   const [isLoadingShared, setIsLoadingShared] = useState<boolean>(Boolean(urlShareId));
-
-  // Track Firebase Auth user state cleanly
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
-    });
-    return unsubscribe;
-  }, []);
 
   // Load shared birthday surprise (including custom uploaded photos!) from Firestore when opened via ?s=<shareId>
   useEffect(() => {
@@ -146,10 +134,7 @@ export default function App() {
       if (isInviteMode) return shareId;
       setIsSyncingCloud(true);
       try {
-        if (!auth.currentUser) {
-          await signInCreatorWithGoogle();
-        }
-        const newShareId = await saveSharedSurprise(targetConfig, shareId);
+        const newShareId = await saveSharedSurprise(targetConfig);
         setShareId(newShareId);
         setIsCloudDirty(false);
         try {
@@ -389,7 +374,6 @@ export default function App() {
           config={config}
           onSaveConfig={handleSaveConfig}
           onSaveAndPublish={publishConfigToCloud}
-          isSignedIn={Boolean(currentUser)}
         />
       )}
     </div>

@@ -2,21 +2,14 @@
   "entities": {
     "BirthdaySurprise": {
       "title": "BirthdaySurprise",
-      "description": "A personalized birthday surprise shared via an invite link or QR code.",
+      "description": "An immutable shared birthday surprise snapshot accessible via an unguessable shareId without login.",
       "type": "object",
       "properties": {
         "shareId": {
           "type": "string",
-          "description": "Unique share identifier matching the document ID.",
-          "minLength": 4,
+          "description": "Unguessable random share identifier matching the document ID.",
+          "minLength": 12,
           "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the verified creator who owns this surprise.",
-          "minLength": 1,
-          "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "recipientName": {
@@ -72,22 +65,16 @@
         },
         "photoIds": {
           "type": "array",
-          "description": "Ordered list of up to 12 photo document IDs in the photos subcollection."
+          "description": "Ordered list of up to 12 photo document IDs belonging to this snapshot."
         },
         "createdAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Server timestamp when the surprise was first published."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of the latest update."
+          "description": "Server timestamp when the surprise snapshot was published."
         }
       },
       "required": [
         "shareId",
-        "ownerId",
         "recipientName",
         "senderName",
         "age",
@@ -99,18 +86,17 @@
         "letterClosing",
         "finalMessage",
         "photoIds",
-        "createdAt",
-        "updatedAt"
+        "createdAt"
       ]
     },
     "SurprisePhoto": {
       "title": "SurprisePhoto",
-      "description": "An individual gallery photo belonging to a shared birthday surprise.",
+      "description": "An immutable gallery photo belonging to a shared birthday surprise snapshot.",
       "type": "object",
       "properties": {
         "photoId": {
           "type": "string",
-          "description": "Photo identifier matching the document ID.",
+          "description": "Photo identifier matching the document ID and declared in parent photoIds.",
           "minLength": 1,
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
@@ -118,21 +104,14 @@
         "shareId": {
           "type": "string",
           "description": "Parent surprise shareId.",
-          "minLength": 4,
+          "minLength": 12,
           "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the creator who owns the parent surprise.",
-          "minLength": 1,
-          "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "url": {
           "type": "string",
           "description": "Compressed image data URL or default bundled asset token.",
-          "minLength": 1,
+          "minLength": 9,
           "maxLength": 400000
         },
         "caption": {
@@ -162,7 +141,6 @@
       "required": [
         "photoId",
         "shareId",
-        "ownerId",
         "url",
         "caption",
         "date",
@@ -177,13 +155,13 @@
       "schema": {
         "$ref": "#/entities/BirthdaySurprise"
       },
-      "description": "Shared birthday surprise configurations keyed by unguessable shareId."
+      "description": "Immutable shared birthday surprise snapshots keyed by unguessable shareId."
     },
     "/surprises/{shareId}/photos/{photoId}": {
       "schema": {
         "$ref": "#/entities/SurprisePhoto"
       },
-      "description": "Compressed gallery photos owned by a shared birthday surprise."
+      "description": "Immutable compressed gallery photos bound to a parent surprise's photoIds list."
     }
   }
 }

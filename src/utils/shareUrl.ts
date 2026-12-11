@@ -128,7 +128,7 @@ export function parseShareFromUrl(): {
   const rawPage = params.get('p') as StepType | null;
   const rawShareId = params.get('s');
   const shareId =
-    rawShareId && /^[a-zA-Z0-9_-]{4,64}$/.test(rawShareId) ? rawShareId : null;
+    rawShareId && /^[a-zA-Z0-9_-]{12,64}$/.test(rawShareId) ? rawShareId : null;
   const isInviteMode = params.get('invite') === '1' || Boolean(shareId);
 
   let partialConfig: Partial<SurpriseConfig> | null = null;

@@ -12,7 +12,6 @@ interface CustomizeModalProps {
   config: SurpriseConfig;
   onSaveConfig: (newConfig: SurpriseConfig) => void;
   onSaveAndPublish?: (newConfig: SurpriseConfig) => Promise<string | null>;
-  isSignedIn?: boolean;
 }
 
 export const CustomizeModal: React.FC<CustomizeModalProps> = ({
@@ -21,7 +20,6 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
   config,
   onSaveConfig,
   onSaveAndPublish,
-  isSignedIn = false,
 }) => {
   const [activeTab, setActiveTab] = useState<'basics' | 'letter' | 'photos' | 'music'>('basics');
   const [formData, setFormData] = useState<SurpriseConfig>({ ...config });
@@ -136,10 +134,9 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
 
   const handleSave = async () => {
     onSaveConfig(formData);
-    const hasUploadedPhotos = formData.photos.some((p) => p.url.startsWith('data:image/'));
 
-    // Auto-sync to cloud if already signed in OR if user uploaded custom photos so invite link always shows them
-    if (onSaveAndPublish && (isSignedIn || hasUploadedPhotos)) {
+    // Automatically publish snapshot to cloud without login so invite link & QR always include all photos
+    if (onSaveAndPublish) {
       setIsPublishing(true);
       setPublishNote(null);
       try {
@@ -147,7 +144,7 @@ export const CustomizeModal: React.FC<CustomizeModalProps> = ({
       } catch {
         setIsPublishing(false);
         setPublishNote(
-          'Saved on this device! Sign in with Google when tapping Share so your uploaded photos appear on other phones.'
+          'Saved locally, but cloud sync had a temporary issue. Please tap Save again or tap Share to retry.'
         );
         return;
       }

@@ -116,7 +116,7 @@ export const HeartQrScreen: React.FC<HeartQrScreenProps> = ({
       try {
         finalShareId = await onPublishShareLink();
       } catch {
-        setSyncError('Sign in with Google to include uploaded photos in the invite link.');
+        setSyncError('Could not save photos right now. Please tap Share again.');
         return;
       }
     }

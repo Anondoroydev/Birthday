@@ -51,7 +51,7 @@ export const FinaleScreen: React.FC<FinaleScreenProps> = ({
       try {
         finalShareId = await onPublishShareLink();
       } catch {
-        setShareNote('Sign in with Google to save uploaded photos to the invite link.');
+        setShareNote('Could not save photos right now. Please tap Copy Surprise Link again.');
         return;
       }
     }
