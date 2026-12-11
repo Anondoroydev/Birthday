@@ -1,0 +1,6 @@
+{
+  "name": "Romantic Birthday Surprise - TikTok Inspired Experience",
+  "description": "A premium romantic birthday surprise website inspired by the viral TikTok trend, featuring animated gift box, 3D birthday cake with interactive candles, Polaroid memories gallery, animated love letter, milestone timeline, music player, and celebration fireworks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
